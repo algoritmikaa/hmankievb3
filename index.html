@@ -334,7 +334,7 @@
     <script>
         /**
          * ============================================================================
-         * ЗВУКОВОЙ СИНТЕЗАТОР (Web Audio API - без внешних файлов)
+         * ЗВУКОВОЙ СИНТЕЗАТОР (Web Audio API - с безопасной обработкой ошибок)
          * ============================================================================
          */
         class SoundFX {
@@ -344,138 +344,154 @@
             }
 
             init() {
-                if (!this.ctx) {
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) {
-                        this.ctx = new AudioCtx();
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
                     }
-                }
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                } catch (err) {
+                    // Игнорируем блокировку аудио в браузере, чтобы игра всегда запускалась
                 }
             }
 
             playAK47() {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
+                try {
+                    const now = this.ctx.currentTime;
 
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(190 + Math.random() * 35, now);
-                osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190 + Math.random() * 35, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
 
-                gain.gain.setValueAtTime(0.18, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
 
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
 
-                const bufferSize = this.ctx.sampleRate * 0.06;
-                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
-                }
-                const noise = this.ctx.createBufferSource();
-                noise.buffer = buffer;
+                    const bufferSize = Math.floor(this.ctx.sampleRate * 0.06);
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
 
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.frequency.value = 1200;
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = 1200;
 
-                const nGain = this.ctx.createGain();
-                nGain.gain.setValueAtTime(0.22, now);
-                nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    const nGain = this.ctx.createGain();
+                    nGain.gain.setValueAtTime(0.22, now);
+                    nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
 
-                noise.connect(filter);
-                filter.connect(nGain);
-                nGain.connect(this.ctx.destination);
-                noise.start(now);
+                    noise.connect(filter);
+                    filter.connect(nGain);
+                    nGain.connect(this.ctx.destination);
+                    noise.start(now);
+                } catch (e) {}
             }
 
             playTurret() {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(520, now);
-                osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
-                gain.gain.setValueAtTime(0.09, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.07);
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } catch (e) {}
             }
 
             playUpgrade() {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                [440, 554.37, 659.25].forEach((freq, i) => {
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, now + i * 0.05);
-                    gain.gain.setValueAtTime(0.12, now + i * 0.05);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.14);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now + i * 0.05);
-                    osc.stop(now + i * 0.05 + 0.15);
-                });
+                try {
+                    const now = this.ctx.currentTime;
+                    [440, 554.37, 659.25].forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.05);
+                        gain.gain.setValueAtTime(0.12, now + i * 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.14);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.05);
+                        osc.stop(now + i * 0.05 + 0.15);
+                    });
+                } catch (e) {}
             }
 
             playSkipWave() {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                [330, 440, 587.33, 880].forEach((freq, i) => {
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, now + i * 0.045);
-                    gain.gain.setValueAtTime(0.14, now + i * 0.045);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.18);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now + i * 0.045);
-                    osc.stop(now + i * 0.045 + 0.19);
-                });
+                try {
+                    const now = this.ctx.currentTime;
+                    [330, 440, 587.33, 880].forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.045);
+                        gain.gain.setValueAtTime(0.14, now + i * 0.045);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.18);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.045);
+                        osc.stop(now + i * 0.045 + 0.19);
+                    });
+                } catch (e) {}
             }
 
             playZombieDie(isBoss = false) {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(isBoss ? 110 : 150, now);
-                osc.frequency.linearRampToValueAtTime(35, now + (isBoss ? 0.35 : 0.12));
-                gain.gain.setValueAtTime(isBoss ? 0.25 : 0.08, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + (isBoss ? 0.36 : 0.13));
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + (isBoss ? 0.37 : 0.14));
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(isBoss ? 110 : 150, now);
+                    osc.frequency.linearRampToValueAtTime(35, now + (isBoss ? 0.35 : 0.12));
+                    gain.gain.setValueAtTime(isBoss ? 0.25 : 0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (isBoss ? 0.36 : 0.13));
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + (isBoss ? 0.37 : 0.14));
+                } catch (e) {}
             }
 
             playHouseHit() {
                 if (!this.enabled || !this.ctx) return;
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(95, now);
-                osc.frequency.exponentialRampToValueAtTime(35, now + 0.12);
-                gain.gain.setValueAtTime(0.12, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.14);
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(95, now);
+                    osc.frequency.exponentialRampToValueAtTime(35, now + 0.12);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } catch (e) {}
             }
         }
 
@@ -868,174 +884,6 @@
             }
 
             state.wave++;
-            state.prepTimer = state.prepDuration;
-            showBanner(`ВОЛНА ЗАЧИЩЕНА!`, `Бонус +$${bonus}. Подготовка к волне ${state.wave}...`);
-            updateUI();
-        }
-
-        /**
-         * Подсчёт награды за всю волну (используется при быстром перескоке через волны)
-         */
-        function calculateWaveTotalReward(waveNum) {
-            const q = buildWaveQueue(waveNum);
-            let sum = 0;
-            for (const item of q) {
-                sum += ZOMBIE_TYPES[item.type].reward;
-            }
-            sum += 35 + waveNum * 12; // Бонус за завершение волны
-            return sum;
-        }
-
-        /**
-         * Мгновенный пропуск ТЕКУЩЕЙ активной волны (>>):
-         * зачищает всех врагов на поле и в очереди, выдаёт награду и переходит к следующей волне.
-         */
-        function skipCurrentWave() {
-            if (!state.running || state.gameOver || state.victory) return;
-            if (!state.waveActive) {
-                // Если волна ещё не запущена — сразу запускаем её и пропускаем к следующей
-                jumpWaves(1);
-                return;
-            }
-
-            sfx.init();
-            sfx.playSkipWave();
-
-            let earnedReward = 0;
-            let skippedKills = 0;
-
-            // 1. Уничтожаем всех живых зомби на экране с эффектами
-            for (const e of state.enemies) {
-                earnedReward += e.reward;
-                skippedKills++;
-                spawnBlood(e.x, e.y, '#c084fc', 10);
-            }
-            state.enemies = [];
-
-            // 2. Засчитываем всех зомби, которые ещё не успели выйти из очереди
-            for (const item of state.spawnQueue) {
-                earnedReward += ZOMBIE_TYPES[item.type].reward;
-                skippedKills++;
-            }
-            state.spawnQueue = [];
-            state.bullets = [];
-
-            // 3. Начисляем награду за врагов + бонус за завершение волны
-            const clearBonus = 35 + state.wave * 12;
-            const totalGain = earnedReward + clearBonus;
-            state.money += totalGain;
-            state.kills += skippedKills;
-            state.waveActive = false;
-
-            // Визуальная вспышка зачистки волны
-            state.skipWaveFlash = 1.0;
-            state.screenShake = 8;
-            addFloatingText(canvas.width * 0.5, canvas.height * 0.42, `ВОЛНА ${state.wave} ПРОПУЩЕНА! +$${totalGain}`, '#d8b4fe');
-
-            if (state.wave >= state.maxWaves) {
-                triggerVictory();
-                return;
-            }
-
-            const skippedWaveNum = state.wave;
-            state.wave++;
-            showBanner(
-                `ВОЛНА ${skippedWaveNum} ПРОПУЩЕНА >> ВОЛНА ${state.wave}`,
-                `Получено +$${totalGain} за зачистку! Нажмите «Начать волну ${state.wave}»`,
-                state.wave === 20,
-                true
-            );
-            updateUI();
-        }
-
-        /**
-         * Быстрый перескок на N волн вперёд (+1 волна, +5 волн) или сразу на целевую волну (например, 20 — Босс)
-         */
-        function jumpWaves(stepCount, exactTargetWave = null) {
-            if (!state.running || state.gameOver || state.victory) return;
-            sfx.init();
-            sfx.playSkipWave();
-
-            let targetWave = exactTargetWave !== null
-                ? Math.min(state.maxWaves, Math.max(state.wave, exactTargetWave))
-                : Math.min(state.maxWaves + 1, state.wave + stepCount);
-
-            // Если текущая волна идёт и мы на 20-й волне нажали «Босс (20)», просто пропускаем текущую
-            if (exactTargetWave === 20 && state.wave === 20) {
-                if (!state.waveActive) startNextWave();
-                return;
-            }
-
-            let totalReward = 0;
-            let totalKills = 0;
-
-            // Если сейчас идёт волна — зачищаем её остатки
-            if (state.waveActive) {
-                for (const e of state.enemies) {
-                    totalReward += e.reward;
-                    totalKills++;
-                    spawnBlood(e.x, e.y, '#c084fc', 8);
-                }
-                for (const item of state.spawnQueue) {
-                    totalReward += ZOMBIE_TYPES[item.type].reward;
-                    totalKills++;
-                }
-                totalReward += 35 + state.wave * 12;
-                state.enemies = [];
-                state.spawnQueue = [];
-                state.bullets = [];
-                state.waveActive = false;
-                state.wave++;
-            }
-
-            // Пропускаем промежуточные волны до targetWave
-            while (state.wave < targetWave && state.wave <= state.maxWaves) {
-                const q = buildWaveQueue(state.wave);
-                totalKills += q.length;
-                totalReward += calculateWaveTotalReward(state.wave);
-                state.wave++;
-            }
-
-            state.money += totalReward;
-            state.kills += totalKills;
-            state.skipWaveFlash = 1.0;
-
-            if (state.wave > state.maxWaves) {
-                state.wave = state.maxWaves;
-                triggerVictory();
-                return;
-            }
-
-            if (totalReward > 0) {
-                addFloatingText(canvas.width * 0.5, canvas.height * 0.42, `ПЕРЕХОД НА ВОЛНУ ${state.wave}! +$${totalReward}`, '#d8b4fe');
-            }
-
-            // Если игрок нажал быстрый переход к Боссу (20 волна) — сразу запускаем 20-ю волну!
-            if (exactTargetWave === 20) {
-                startNextWave();
-            } else {
-                showBanner(
-                    `ПЕРЕХОД НА ВОЛНУ ${state.wave} / 20`,
-                    totalReward > 0 ? `Начислено +$${totalReward} за пропущенные волны` : 'Готово к запуску!',
-                    state.wave === 20,
-                    true
-                );
-                updateUI();
-            }
-        }
-
-        function onWaveCleared() {
-            state.waveActive = false;
-            const bonus = 35 + state.wave * 12;
-            state.money += bonus;
-            addFloatingText(getHouseWallX() + 60, canvas.height * 0.35, `Волна пройдена! +$${bonus}`, '#fbbf24');
-
-            if (state.wave >= state.maxWaves) {
-                triggerVictory();
-                return;
-            }
-
-            state.wave++;
             showBanner(`ВОЛНА ЗАЧИЩЕНА!`, `Бонус +$${bonus}. Прокачайте базу и начните волну ${state.wave}`);
             updateUI();
         }
@@ -1050,6 +898,7 @@
             document.getElementById('modal-desc').innerHTML = `Вы уничтожили <span class="text-rose-400 font-bold">Главного Зомби-Босса</span> и защитили свой дом!<br>Всего уничтожено врагов: <span class="text-amber-400 font-bold">${state.kills}</span>.`;
             document.getElementById('modal-enemies-info').classList.add('hidden');
             document.getElementById('btn-start-game').textContent = 'ИГРАТЬ СНОВА';
+            overlay.style.display = 'flex';
             overlay.classList.remove('hidden');
             updateUI();
         }
@@ -1064,11 +913,17 @@
             document.getElementById('modal-desc').innerHTML = `Зомби прорвали оборону на <span class="text-amber-400 font-bold">${state.wave}-й волне</span>.<br>Уничтожено врагов: <span class="text-emerald-400 font-bold">${state.kills}</span>.`;
             document.getElementById('modal-enemies-info').classList.add('hidden');
             document.getElementById('btn-start-game').textContent = 'ПОПРОБОВАТЬ СНОВА';
+            overlay.style.display = 'flex';
             overlay.classList.remove('hidden');
             updateUI();
         }
 
         function resetGame() {
+            sfx.init();
+            const overlay = document.getElementById('modal-overlay');
+            overlay.classList.add('hidden');
+            overlay.style.display = 'none';
+
             state.running = true;
             state.gameOver = false;
             state.victory = false;
@@ -1282,83 +1137,248 @@
             document.getElementById('lvl-ak-spd').textContent = state.ak47.spdLevel;
             document.getElementById('cost-ak-spd').textContent = state.ak47.spdCost;
             document.getElementById('btn-upg-ak-spd').disabled = state.money < state.ak47.spdCost;
+
+            // Полоска здоровья Главного Зомби-Босса (20 волна)
+            const boss = state.enemies.find(e => e.isBoss);
+            const bossHud = document.getElementById('boss-hud');
+            if (boss) {
+                bossHud.classList.remove('hidden');
+                document.getElementById('boss-hud-hp').textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+                const bossPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+                document.getElementById('boss-hud-bar').style.width = `${bossPct}%`;
+            } else {
+                bossHud.classList.add('hidden');
+            }
         }
 
         /**
          * ============================================================================
-         * ВВОД ИГРОКА (МЫШЬ И СЕНСОРНЫЙ ЭКРАН)
+         * ПРИВЯЗКА КНОПОК ИНТЕРФЕЙСА, ПРОКАЧКИ И ГОРЯЧИХ КЛАВИШ
          * ============================================================================
          */
-        function updatePointerPos(clientX, clientY) {
-            const rect = canvas.getBoundingClientRect();
-            state.pointer.x = clientX - rect.left;
-            state.pointer.y = clientY - rect.top;
+        function bindControls() {
+            // Кнопка старта / перезапуска ("В БОЙ!")
+            const btnStart = document.getElementById('btn-start-game');
+            if (btnStart) {
+                btnStart.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    resetGame();
+                });
+            }
+
+            // Кнопка начала следующей волны
+            const btnNextWave = document.getElementById('btn-next-wave');
+            if (btnNextWave) {
+                btnNextWave.addEventListener('click', () => startNextWave());
+            }
+
+            // Кнопки скипа волны (в HUD и на игровом поле)
+            const btnSkipWave = document.getElementById('btn-skip-wave');
+            if (btnSkipWave) {
+                btnSkipWave.addEventListener('click', () => skipCurrentWave());
+            }
+
+            const canvasSkipBtn = document.getElementById('canvas-skip-btn');
+            if (canvasSkipBtn) {
+                canvasSkipBtn.addEventListener('click', () => skipCurrentWave());
+            }
+
+            // Переключение звука
+            const btnSound = document.getElementById('btn-sound');
+            if (btnSound) {
+                btnSound.addEventListener('click', () => {
+                    sfx.enabled = !sfx.enabled;
+                    if (sfx.enabled) sfx.init();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
+                });
+            }
+
+            // 1. Прокачка Дома: Укрепление стен
+            document.getElementById('btn-upg-house').addEventListener('click', () => {
+                if (state.money < state.house.upgradeCost) return;
+                sfx.init();
+                state.money -= state.house.upgradeCost;
+                state.house.level++;
+                state.house.maxHp += 250;
+                state.house.hp = Math.min(state.house.maxHp, state.house.hp + 250);
+                state.house.upgradeCost = Math.round(state.house.upgradeCost * 1.45);
+                sfx.playUpgrade();
+                addFloatingText(getHouseWallX(), canvas.height * 0.45, `Дом Ур.${state.house.level}!`, '#34d399');
+                updateUI();
+            });
+
+            // 1. Прокачка Дома: Ремонт
+            document.getElementById('btn-repair-house').addEventListener('click', () => {
+                if (state.money < state.house.repairCost || state.house.hp >= state.house.maxHp) return;
+                sfx.init();
+                state.money -= state.house.repairCost;
+                const healed = Math.min(200, state.house.maxHp - state.house.hp);
+                state.house.hp += healed;
+                state.house.repairCost = Math.round(state.house.repairCost * 1.15);
+                sfx.playUpgrade();
+                addFloatingText(getHouseWallX(), canvas.height * 0.55, `+${Math.ceil(healed)} HP`, '#2dd4bf');
+                updateUI();
+            });
+
+            // 2. Защита: Покупка турели (макс. 3)
+            document.getElementById('btn-buy-turret').addEventListener('click', () => {
+                if (state.turrets.count >= state.turrets.maxCount || state.money < state.turrets.buyCost) return;
+                sfx.init();
+                state.money -= state.turrets.buyCost;
+                state.turrets.count++;
+                state.turrets.buyCost = Math.round(state.turrets.buyCost * 1.65);
+                rebuildTurretInstances();
+                sfx.playUpgrade();
+                const lastT = state.turrets.instances[state.turrets.instances.length - 1];
+                if (lastT) addFloatingText(lastT.x + 25, lastT.y, `Турель #${state.turrets.count}!`, '#38bdf8');
+                updateUI();
+            });
+
+            // 2. Защита: Урон турелей
+            document.getElementById('btn-upg-turret-dmg').addEventListener('click', () => {
+                if (state.turrets.count === 0 || state.money < state.turrets.dmgCost) return;
+                sfx.init();
+                state.money -= state.turrets.dmgCost;
+                state.turrets.dmgLevel++;
+                state.turrets.damage = Math.round(state.turrets.damage * 1.35 + 4);
+                state.turrets.dmgCost = Math.round(state.turrets.dmgCost * 1.45);
+                sfx.playUpgrade();
+                updateUI();
+            });
+
+            // 2. Защита: Скорострельность турелей
+            document.getElementById('btn-upg-turret-spd').addEventListener('click', () => {
+                if (state.turrets.count === 0 || state.money < state.turrets.spdCost) return;
+                sfx.init();
+                state.money -= state.turrets.spdCost;
+                state.turrets.spdLevel++;
+                state.turrets.fireRate = +(state.turrets.fireRate * 1.22).toFixed(2);
+                state.turrets.spdCost = Math.round(state.turrets.spdCost * 1.48);
+                sfx.playUpgrade();
+                updateUI();
+            });
+
+            // 3. Оружие АК-47: Урон
+            document.getElementById('btn-upg-ak-dmg').addEventListener('click', () => {
+                if (state.money < state.ak47.dmgCost) return;
+                sfx.init();
+                state.money -= state.ak47.dmgCost;
+                state.ak47.dmgLevel++;
+                state.ak47.damage = Math.round(state.ak47.damage * 1.32 + 6);
+                state.ak47.dmgCost = Math.round(state.ak47.dmgCost * 1.42);
+                sfx.playUpgrade();
+                const p = getPlayerPos();
+                addFloatingText(p.x + 25, p.y - 25, `Урон АК: ${state.ak47.damage}`, '#fbbf24');
+                updateUI();
+            });
+
+            // 3. Оружие АК-47: Скорострельность
+            document.getElementById('btn-upg-ak-spd').addEventListener('click', () => {
+                if (state.money < state.ak47.spdCost) return;
+                sfx.init();
+                state.money -= state.ak47.spdCost;
+                state.ak47.spdLevel++;
+                state.ak47.fireRate = +(state.ak47.fireRate * 1.2).toFixed(2);
+                state.ak47.spdCost = Math.round(state.ak47.spdCost * 1.45);
+                sfx.playUpgrade();
+                const p = getPlayerPos();
+                addFloatingText(p.x + 25, p.y - 25, `Скорость: ${state.ak47.fireRate} в/с`, '#fb923c');
+                updateUI();
+            });
+
+            // Горячие клавиши: Enter / Space на стартовом экране запускают игру; N / Space в игре вызывают скип/старт волны
+            window.addEventListener('keydown', (e) => {
+                const overlay = document.getElementById('modal-overlay');
+                const isModalOpen = overlay && !overlay.classList.contains('hidden') && overlay.style.display !== 'none';
+
+                if (isModalOpen) {
+                    if (e.code === 'Enter' || e.code === 'Space') {
+                        e.preventDefault();
+                        resetGame();
+                    }
+                    return;
+                }
+
+                if (e.code === 'KeyN' || e.code === 'Space') {
+                    e.preventDefault();
+                    if (state.waveActive) {
+                        skipCurrentWave();
+                    } else {
+                        startNextWave();
+                    }
+                }
+            });
+
+            // Прицеливание и стрельба по игровому полю (мышь и тачскрин)
+            const updatePointer = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                state.pointer.x = clientX - rect.left;
+                state.pointer.y = clientY - rect.top;
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                sfx.init();
+                state.pointer.isDown = true;
+                updatePointer(e);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                updatePointer(e);
+            });
+
+            window.addEventListener('pointerup', () => {
+                state.pointer.isDown = false;
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                sfx.init();
+                state.pointer.isDown = true;
+                updatePointer(e);
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                updatePointer(e);
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', () => {
+                state.pointer.isDown = false;
+            });
         }
 
-        canvas.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
-            sfx.init();
-            state.pointer.isDown = true;
-            updatePointerPos(e.clientX, e.clientY);
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            updatePointerPos(e.clientX, e.clientY);
-        });
-
-        window.addEventListener('mouseup', () => {
-            state.pointer.isDown = false;
-        });
-
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            sfx.init();
-            state.pointer.isDown = true;
-            const t = e.touches[0];
-            updatePointerPos(t.clientX, t.clientY);
-        }, { passive: false });
-
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            const t = e.touches[0];
-            updatePointerPos(t.clientX, t.clientY);
-        }, { passive: false });
-
-        canvas.addEventListener('touchend', () => {
-            state.pointer.isDown = false;
-        });
-
         /**
-         * ============================================================================
-         * ИГРОВАЯ ЛОГИКА И ОБНОВЛЕНИЕ КАДРА
-         * ============================================================================
+         * Спавн одного зомби из очереди волны справа от экрана
          */
-        function spawnEnemy(spec) {
-            const base = ZOMBIE_TYPES[spec.type];
-            const margin = Math.max(40, base.radius + 14);
-            const y = margin + Math.random() * (canvas.height - margin * 2);
-            const maxHp = Math.round(base.hp * spec.hpScale);
+        function spawnEnemy(enemyData) {
+            const cfg = ZOMBIE_TYPES[enemyData.type] || ZOMBIE_TYPES.normal;
+            const maxHp = Math.round(cfg.hp * enemyData.hpScale);
+            const margin = Math.max(cfg.radius + 16, 40);
+            const spawnY = margin + Math.random() * Math.max(40, canvas.height - margin * 2);
 
             state.enemies.push({
-                type: spec.type,
-                name: base.name,
-                x: canvas.width + base.radius + 15,
-                y: y,
+                type: enemyData.type,
+                name: cfg.name,
+                x: canvas.width + cfg.radius + 20,
+                y: spawnY,
                 hp: maxHp,
                 maxHp: maxHp,
-                speed: base.speed * (0.94 + Math.random() * 0.12),
-                damage: Math.round(base.damage * (1 + (state.wave - 1) * 0.06)),
-                reward: base.reward,
-                radius: base.radius,
-                color: base.color,
-                headColor: base.headColor,
-                attackRate: base.attackRate,
-                attackTimer: 0,
+                speed: cfg.speed * (0.94 + Math.random() * 0.12),
+                damage: Math.round(cfg.damage * (1 + (state.wave - 1) * 0.05)),
+                reward: cfg.reward,
+                radius: cfg.radius,
+                color: cfg.color,
+                headColor: cfg.headColor,
+                attackRate: cfg.attackRate,
+                attackTimer: 0.35,
                 hitFlash: 0,
                 walkPhase: Math.random() * Math.PI * 2,
-                isWolf: !!base.isWolf,
-                isMiniBoss: !!base.isMiniBoss,
-                isBoss: !!base.isBoss
+                isWolf: !!cfg.isWolf,
+                isMiniBoss: !!cfg.isMiniBoss,
+                isBoss: !!cfg.isBoss
             });
         }
 
@@ -1508,15 +1528,6 @@
                     }
                 } else if (state.enemies.length === 0) {
                     onWaveCleared();
-                }
-            } else if (state.prepTimer > 0) {
-                const prevSec = Math.ceil(state.prepTimer);
-                state.prepTimer -= dt;
-                if (state.prepTimer <= 0) {
-                    state.prepTimer = 0;
-                    startNextWave();
-                } else if (Math.ceil(state.prepTimer) !== prevSec) {
-                    updateUI();
                 }
             }
 
@@ -2017,6 +2028,7 @@
 
         window.onload = function () {
             resizeCanvas();
+            bindControls();
             updateUI();
             requestAnimationFrame(gameLoop);
         };
